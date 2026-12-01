@@ -1,5 +1,4 @@
 import React, { useRef, useState } from 'react';
-import { canEditElement } from '../utils/lockGuards';
 import {
   Layer,
   CanvasElement,
@@ -43,7 +42,9 @@ interface LayersPanelProps {
   selectedElementIds: string[];
   onSelectElement: (id: string | null) => void;
   onSelectMultipleElements: (ids: string[]) => void;
-  onDeleteSelectedElements: () => void;
+  deletableCount: number;
+  hiddenDeletableCount: number;
+  onDeleteSelectedElements: () => boolean;
   isOpen?: boolean;
   onToggleCollapse?: () => void;
   /** Rendered in the "History" tab */
@@ -68,6 +69,8 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
   selectedElementIds,
   onSelectElement,
   onSelectMultipleElements,
+  deletableCount,
+  hiddenDeletableCount,
   onDeleteSelectedElements,
   isOpen = true,
   onToggleCollapse,
@@ -78,9 +81,8 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
   const [tab, setTab] = useState<'layers' | 'history'>('layers');
   const [editingName, setEditingName] = useState('');
   const selectionAnchor = useRef<string | null>(null);
-  const deletableCount = elements.filter(
-    (el) => selectedElementIds.includes(el.id) && canEditElement(el, layers)
-  ).length;
+  const allObjectsSelected = elements.length > 0 &&
+    elements.every((el) => selectedElementIds.includes(el.id));
 
   const selectObject = (id: string, orderedIds: string[], toggle: boolean, range: boolean) => {
     const anchorIndex = orderedIds.indexOf(selectionAnchor.current ?? selectedElementId ?? '');
@@ -238,7 +240,11 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
         historyPanel
       ) : (
       <>
-      {/* Action controls on their own row so the title never wraps vertically */}
+      <div className="px-3 py-2 border-b border-stone-800 shrink-0">
+        <p className="text-[10px] text-stone-500">체크박스·Ctrl/⌘: 다중 선택 · Shift: 범위 선택</p>
+      </div>
+
+      {/* Layer and object actions */}
       <div className="px-2 py-1.5 border-b border-stone-800 flex items-center justify-end flex-wrap gap-0.5 shrink-0">
           {/* Single reorder pair for the active (selected) layer */}
           <button
@@ -351,53 +357,9 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
           </button>
       </div>
 
-      <div className="px-3 py-2 border-b border-stone-800 space-y-1.5 shrink-0">
-        <div className="flex items-center justify-between gap-2">
-          <label className="flex items-center gap-1.5 cursor-pointer">
-            <input
-              type="checkbox"
-              aria-label="전체 객체 선택"
-              checked={elements.length > 0 && elements.every((el) => selectedElementIds.includes(el.id))}
-              ref={(node) => {
-                if (node) node.indeterminate = selectedElementIds.length > 0 && !elements.every((el) => selectedElementIds.includes(el.id));
-              }}
-              disabled={elements.length === 0}
-              onChange={(e) => {
-                selectionAnchor.current = null;
-                onSelectMultipleElements(e.target.checked ? elements.map((el) => el.id) : []);
-              }}
-              className="accent-amber-500"
-              title="모든 레이어의 객체를 한 번에 선택 / 해제"
-            />
-            전체 선택
-          </label>
-          <span className="text-[10px] text-amber-400" aria-live="polite">{selectedElementIds.length}개 선택</span>
-          <button
-            type="button"
-            onClick={() => { selectionAnchor.current = null; onSelectMultipleElements([]); }}
-            disabled={selectedElementIds.length === 0}
-            className="text-[10px] text-stone-400 hover:text-white disabled:opacity-40"
-          >선택 해제</button>
-        </div>
-        <p className="text-[10px] text-stone-500">체크박스·Ctrl/⌘: 다중 선택 · Shift: 범위 선택</p>
-        <button
-          type="button"
-          onClick={() => {
-            selectionAnchor.current = null;
-            onDeleteSelectedElements();
-          }}
-          disabled={deletableCount === 0}
-          className="w-full flex items-center justify-center gap-1.5 rounded border border-rose-500/30 bg-rose-500/10 px-2 py-1.5 text-[11px] text-rose-300 hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          title="선택한 객체를 한 번에 삭제합니다. 잠긴 객체와 잠긴 레이어의 객체는 유지됩니다. (Delete)"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-          선택 객체 삭제{deletableCount > 0 ? ` (${deletableCount})` : ''}
-        </button>
-      </div>
-
       {/* Layer Stack (Rendered in reverse order: top layer on top) */}
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
-        {[...layers].reverse().map((layer) => {
+        {[...layers].reverse().map((layer, index) => {
           const isActive = layer.id === activeLayerId;
           const layerElements = elements.filter((el) => el.layerId === layer.id);
 
@@ -415,6 +377,24 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
                 onClick={() => onSelectLayer(layer.id)}
                 className="p-2 flex items-center justify-between cursor-pointer space-x-1"
               >
+                {index === 0 && (
+                  <input
+                    type="checkbox"
+                    aria-label="전체 객체 선택"
+                    checked={allObjectsSelected}
+                    ref={(node) => {
+                      if (node) node.indeterminate = selectedElementIds.length > 0 && !allObjectsSelected;
+                    }}
+                    disabled={elements.length === 0}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => {
+                      selectionAnchor.current = null;
+                      onSelectMultipleElements(e.target.checked ? elements.map((el) => el.id) : []);
+                    }}
+                    className="accent-amber-500 shrink-0"
+                    title="모든 레이어의 객체를 한 번에 선택 / 해제"
+                  />
+                )}
                 {/* Visibility Toggle */}
                 <button
                   onClick={(e) => {
@@ -540,6 +520,22 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
             </div>
           );
         })}
+      </div>
+
+      <div className="px-3 py-2 border-t border-stone-800 bg-stone-900 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            if (onDeleteSelectedElements()) selectionAnchor.current = null;
+          }}
+          disabled={deletableCount === 0}
+          className="w-full flex items-center justify-center gap-1.5 rounded border border-rose-500/30 bg-rose-500/10 px-2 py-1.5 text-[11px] text-rose-300 hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          title="선택한 객체를 한 번에 삭제합니다. 잠긴 객체와 잠긴 레이어의 객체는 유지됩니다. (Delete)"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          {deletableCount > 0 ? `선택 객체 ${deletableCount}개 삭제` : '선택 객체 삭제'}
+          {hiddenDeletableCount > 0 && <span>· 숨김 {hiddenDeletableCount}개</span>}
+        </button>
       </div>
 
       {/* Layer Opacity Controller */}

@@ -1007,21 +1007,31 @@ export default function App() {
     [elements, layers, config, pushHistory]
   );
 
-  const handleDeleteSelectedElements = useCallback(() => {
-    if (selectedElementIds.length === 0) return;
-    const removable = new Set(
-      filterEditableElements(
-        elements.filter((el) => selectedElementIds.includes(el.id)),
-        layers
-      ).map((el) => el.id)
-    );
-    if (removable.size === 0) return;
+  const deletableSelectedElements = useMemo(() => {
+    const selectedIds = new Set(selectedElementIds);
+    return filterEditableElements(elements.filter((el) => selectedIds.has(el.id)), layers);
+  }, [elements, layers, selectedElementIds]);
+  const hiddenDeletableCount = deletableSelectedElements.filter(
+    (el) => el.visible === false || layers.some((layer) => layer.id === el.layerId && !layer.visible)
+  ).length;
+
+  const handleDeleteSelectedElements = useCallback((action = '삭제') => {
+    if (deletableSelectedElements.length === 0) return false;
+    if (
+      hiddenDeletableCount > 0 &&
+      !window.confirm(
+        `${action} 대상 ${deletableSelectedElements.length}개 중 ${hiddenDeletableCount}개는 숨겨져 있습니다. 계속하시겠습니까?`
+      )
+    ) return false;
+
+    const removable = new Set(deletableSelectedElements.map((el) => el.id));
     const next = elements.filter((el) => !removable.has(el.id));
     setElements(next);
     elementsRef.current = next;
     setSelectedElementIds((prev) => prev.filter((id) => !removable.has(id)));
     pushHistory(next, layers, config);
-  }, [elements, selectedElementIds, layers, config, pushHistory]);
+    return true;
+  }, [deletableSelectedElements, hiddenDeletableCount, elements, layers, config, pushHistory]);
 
   // Duplicate Element (single or multiple)
   const handleDuplicateElement = useCallback(
@@ -1309,23 +1319,17 @@ export default function App() {
 
   // Cut (오려내기/잘라내기) Selected Canvas Elements (Ctrl+X)
   const handleCutSelectedElements = useCallback(() => {
-    if (selectedElementIds.length === 0) return;
-    const selected = filterEditableElements(
-      elements.filter((el) => selectedElementIds.includes(el.id)),
-      layers
-    );
-    if (selected.length === 0) return;
+    if (!handleDeleteSelectedElements('잘라내기')) return;
 
     internalClipboardRef.current = {
       type: 'elements',
-      elements: JSON.parse(JSON.stringify(selected)),
+      elements: JSON.parse(JSON.stringify(deletableSelectedElements)),
     };
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText('').catch(() => {});
     }
-    handleDeleteSelectedElements();
-    showToast(`${selected.length}개 객체를 잘라냈습니다. (Ctrl+V로 붙여넣기)`);
-  }, [elements, selectedElementIds, layers, handleDeleteSelectedElements, showToast]);
+    showToast(`${deletableSelectedElements.length}개 객체를 잘라냈습니다. (Ctrl+V로 붙여넣기)`);
+  }, [deletableSelectedElements, handleDeleteSelectedElements, showToast]);
 
   // Background removal: compute a preview first, then commit it as one history step.
   const handlePreviewImageBackground = useCallback(
@@ -1824,13 +1828,13 @@ export default function App() {
     }
     const nextLayers = layers.filter((l) => l.id !== layerId);
     const nextElements = elements.filter((el) => el.layerId !== layerId);
+    const remainingIds = new Set(nextElements.map((el) => el.id));
     setLayers(nextLayers);
     setElements(nextElements);
+    elementsRef.current = nextElements;
     const nextActive = nextLayers[nextLayers.length - 1].id;
     setActiveLayerId(nextActive);
-    if (selectedElementId && !nextElements.some((e) => e.id === selectedElementId)) {
-      handleSelectElement(null);
-    }
+    setSelectedElementIds((prev) => prev.filter((id) => remainingIds.has(id)));
     pushHistory(nextElements, nextLayers, config, nextActive);
   };
 
@@ -2594,11 +2598,15 @@ export default function App() {
   // Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
+      const target = e.target;
+      const isDeleteKey = e.key === 'Delete' || e.key === 'Backspace';
+      const isCheckboxSelectionShortcut =
+        (e.key === 'Escape' || isDeleteKey) &&
+        target instanceof HTMLInputElement && target.type === 'checkbox';
       if (
         shouldBlockDocumentShortcut({
           modalOpen: isAnyModalOpen,
-          target,
+          target: isCheckboxSelectionShortcut ? null : target,
         })
       ) {
         return;
@@ -2643,9 +2651,13 @@ export default function App() {
         }
       }
 
-      // Escape: same as clicking the Select tool button
+      // Image crop handles Escape separately and keeps the image selected.
       if (e.key === 'Escape') {
         e.preventDefault();
+        if (!croppingImageId) {
+          setSelectedElementIds([]);
+          setPathEditId(null);
+        }
         handleSelectTool('select');
         return;
       }
@@ -2728,10 +2740,10 @@ export default function App() {
       // (Do not preventDefault here — that would block clipboardData from the OS.)
 
       // Delete: Delete or Backspace
-      if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (isDeleteKey) {
         if (selectedElementIds.length > 0) {
           e.preventDefault();
-          handleDeleteSelectedElements();
+          if (!e.repeat) handleDeleteSelectedElements();
         }
         return;
       }
@@ -2941,6 +2953,8 @@ export default function App() {
           elements={elements}
           selectedElementId={selectedElementId}
           selectedElementIds={selectedElementIds}
+          deletableCount={deletableSelectedElements.length}
+          hiddenDeletableCount={hiddenDeletableCount}
           onDeleteSelectedElements={handleDeleteSelectedElements}
           onSelectElement={(id) => {
             handleSelectTool('select');

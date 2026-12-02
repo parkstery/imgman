@@ -71,6 +71,65 @@ export function parseHex(input: string): RGB | null {
   return [n >> 16, (n >> 8) & 255, n & 255];
 }
 
+export type ColorInputFormat = 'hex' | 'rgb' | 'hsl';
+
+export interface ParsedColorInput {
+  /** Normalized RGB triple, 0–255 per channel. */
+  rgb: RGB;
+  /** Notation the text was written in. */
+  format: ColorInputFormat;
+}
+
+const HEX_PATTERN = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+const wrapHue = (h: number) => ((h % 360) + 360) % 360;
+
+const toRgb255 = (r: number, g: number, b: number): RGB => [
+  clamp(Math.round(r), 0, 255),
+  clamp(Math.round(g), 0, 255),
+  clamp(Math.round(b), 0, 255),
+];
+
+/**
+ * Parse a color code typed by the user — the reverse of the RGB/HEX readout:
+ *   #4472C4 · 4472C4 · #47C           → hex
+ *   rgb(68, 114, 196) · 68, 114, 196   → rgb
+ *   hsl(210, 50%, 52%) · 210, 50%, 52%  → hsl
+ * Returns null when the text is not a color code.
+ */
+export function parseColorInput(input: string): ParsedColorInput | null {
+  const text = input.trim().toLowerCase();
+  if (!text) return null;
+
+  // CSS function notation: rgb()/rgba()/hsl()/hsla()
+  const fn = /^(rgba?|hsla?)\s*\(([^)]*)\)$/.exec(text);
+  if (fn) {
+    const parts = fn[2].split(/[,\s/]+/).filter(Boolean);
+    if (parts.length < 3) return null;
+    const nums = parts.slice(0, 3).map((p) => parseFloat(p.replace('%', '')));
+    if (nums.some((n) => !Number.isFinite(n))) return null;
+    if (fn[1].startsWith('rgb')) return { rgb: toRgb255(nums[0], nums[1], nums[2]), format: 'rgb' };
+    const hsl = hslToRgb(wrapHue(nums[0]), nums[1], nums[2]);
+    return { rgb: toRgb255(hsl[0], hsl[1], hsl[2]), format: 'hsl' };
+  }
+
+  if (HEX_PATTERN.test(text)) {
+    const rgb = parseHex(text);
+    if (rgb) return { rgb, format: 'hex' };
+  }
+
+  // Bare triple: "68, 114, 196" (rgb) or "210, 50%, 52%" (hsl)
+  const parts = text.split(/[,\s]+/).filter(Boolean);
+  if (parts.length !== 3) return null;
+  const nums = parts.map((p) => parseFloat(p.replace('%', '')));
+  if (nums.some((n) => !Number.isFinite(n))) return null;
+  if (parts.some((p) => p.includes('%'))) {
+    const hsl = hslToRgb(wrapHue(nums[0]), nums[1], nums[2]);
+    return { rgb: toRgb255(hsl[0], hsl[1], hsl[2]), format: 'hsl' };
+  }
+  return { rgb: toRgb255(nums[0], nums[1], nums[2]), format: 'rgb' };
+}
+
 /**
  * HSV for a new color, keeping the previous hue (and saturation) where the
  * color itself has none — so dragging to black/white doesn't snap the hue

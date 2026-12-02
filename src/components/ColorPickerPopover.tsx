@@ -14,6 +14,7 @@ import {
   rgbToHex,
   rgbToHsl,
 } from '../utils/colorPicker';
+import { ColorCodeInput } from './ColorCodeInput';
 
 type FieldMode = 'rgb' | 'hex' | 'hsl';
 const FIELD_MODES: FieldMode[] = ['rgb', 'hex', 'hsl'];
@@ -279,6 +280,11 @@ export const ColorPickerPopover: React.FC<ColorPickerPopoverProps> = ({ anchorRe
             <ChevronsUpDown className="w-3.5 h-3.5" />
           </button>
         </div>
+      </div>
+
+      {/* 색상 코드 입력 — 값을 입력하면 해당 색을 미리보기 (기존 RGB/HEX 표시 필드와 별개) */}
+      <div className="px-2.5 py-2 border-b border-stone-800">
+        <ColorCodeInput color={hex} onApply={applyRgb} />
       </div>
 
       {/* Color wheel */}

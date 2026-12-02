@@ -11,6 +11,7 @@ import {
   hsvFromRgbKeepingHue,
   hsvToRgb,
   parseHex,
+  parseColorInput,
   rgbToHex,
   rgbToHsl,
   rgbToHsv,
@@ -67,6 +68,39 @@ check('tints get lighter inward', WHEEL_HUES.every((h) => {
   return sums.every((v, i) => i === 0 || v > sums[i - 1]);
 }));
 check('cell paths are closed arcs', COLOR_WHEEL_CELLS.every((c) => /^M.*A.*L.*A.*Z$/.test(c.d) && !c.d.includes('NaN')));
+
+console.log('color code input');
+const hexIn = parseColorInput('#4472C4');
+check('hex with hash', hexIn?.format === 'hex' && JSON.stringify(hexIn.rgb) === '[68,114,196]');
+check('hex without hash', JSON.stringify(parseColorInput('4472C4')?.rgb) === '[68,114,196]');
+check('hex lowercase', JSON.stringify(parseColorInput('#4472c4')?.rgb) === '[68,114,196]');
+check('hex shorthand', JSON.stringify(parseColorInput('#47c')?.rgb) === '[68,119,204]');
+check('rgb() function', JSON.stringify(parseColorInput('rgb(68, 114, 196)')?.rgb) === '[68,114,196]');
+check('rgb() space separated', JSON.stringify(parseColorInput('rgb(68 114 196)')?.rgb) === '[68,114,196]');
+check('bare rgb triple', JSON.stringify(parseColorInput('68, 114, 196')?.rgb) === '[68,114,196]');
+check('rgb clamps out of range', JSON.stringify(parseColorInput('rgb(300, -20, 10)')?.rgb) === '[255,0,10]');
+check('hsl triple detected', parseColorInput('210, 50%, 52%')?.format === 'hsl');
+check('hsl function detected', parseColorInput('hsl(210, 50%, 52%)')?.format === 'hsl');
+check('hsl hue wraps at 360', rgbToHex(parseColorInput('hsl(360, 100%, 50%)')!.rgb) === '#FF0000');
+check(
+  'hsl matches hslToRgb',
+  rgbToHex(parseColorInput('hsl(210,50%,52%)')!.rgb) === rgbToHex(hslToRgb(210, 50, 52))
+);
+check(
+  'rejects junk',
+  parseColorInput('') === null &&
+    parseColorInput('red') === null &&
+    parseColorInput('1,2') === null &&
+    parseColorInput('#12345') === null &&
+    parseColorInput('#ZZZZZZ') === null
+);
+check(
+  'round trip hex → rgb triple → hex',
+  samples.every((hex) => {
+    const [r, g, b] = parseHex(hex)!;
+    return rgbToHex(parseColorInput(`${r}, ${g}, ${b}`)!.rgb) === hex;
+  })
+);
 
 console.log(failures === 0 ? '\nall color picker checks passed' : `\n${failures} check(s) FAILED`);
 if (failures > 0) process.exit(1);

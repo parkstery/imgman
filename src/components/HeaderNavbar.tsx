@@ -20,6 +20,7 @@ import {
   Table2,
 } from 'lucide-react';
 import { CanvasConfig } from '../types';
+import { FaceRestoreCompareIcon } from './FaceRestoreCompareIcon';
 import { clampManualZoom } from '../utils/viewportFit';
 import { GRID_MAJOR_EVERY, GRID_SIZE_MAX, GRID_SIZE_MIN, clampGridSize } from '../utils/gridSettings';
 import { NumberField } from './NumberField';
@@ -49,6 +50,10 @@ interface HeaderNavbarProps {
   onFitCanvasToContent?: () => void;
   canFitCanvas?: boolean;
   fitPreview?: string | null;
+  /** 이미지 비교 워크스페이스로 전환 */
+  onOpenCompare?: () => void;
+  /** 비교 워크스페이스가 열려 있으면 캔버스 전용 컨트롤을 숨긴다 */
+  isCompareOpen?: boolean;
 }
 
 export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
@@ -75,6 +80,8 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
   onFitCanvasToContent,
   canFitCanvas = false,
   fitPreview = null,
+  onOpenCompare,
+  isCompareOpen = false,
 }) => {
   const projectInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -190,12 +197,31 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
         >
           <Download className="w-5 h-5" />
         </button>
+
+        <button
+          id="btn-open-compare"
+          onClick={onOpenCompare}
+          disabled={!onOpenCompare}
+          className={`p-2 rounded-md transition-colors ${
+            onOpenCompare
+              ? 'text-indigo-300 hover:text-indigo-200 hover:bg-stone-800'
+              : 'text-stone-700 cursor-not-allowed'
+          }`}
+          title="이미지 비교 — 복원 전후(흐릿한 얼굴 ↔ 선명한 얼굴)를 나란히/겹쳐/픽셀 단위로 비교 (Ctrl+Shift+V)"
+          aria-label="이미지 비교"
+        >
+          <FaceRestoreCompareIcon className="w-6 h-6" />
+        </button>
       </div>
 
       {/* Center: History & View Controls */}
       <div className="flex items-center space-x-1 shrink-0">
-        {/* Undo / Redo */}
-        <div className="flex items-center space-x-1 px-2 border-r border-stone-800 shrink-0">
+        {/* Undo / Redo — 캔버스 전용이라 비교 모드에서는 숨긴다 */}
+        <div
+          className={`flex items-center space-x-1 px-2 border-r border-stone-800 shrink-0 ${
+            isCompareOpen ? 'hidden' : ''
+          }`}
+        >
           <button
             id="btn-undo"
             onClick={onUndo}
@@ -232,8 +258,12 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
           </button>
         </div>
 
-        {/* View toggles: Table Grid, Grid, Ruler, Snap */}
-        <div className="flex items-center space-x-1 px-2 border-r border-stone-800 shrink-0">
+        {/* View toggles: Table Grid, Grid, Ruler, Snap — 캔버스 전용이라 비교 모드에서는 숨긴다 */}
+        <div
+          className={`flex items-center space-x-1 px-2 border-r border-stone-800 shrink-0 ${
+            isCompareOpen ? 'hidden' : ''
+          }`}
+        >
           <button
             id="btn-open-table-grid"
             onClick={onOpenTableGrid}
@@ -296,8 +326,12 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
           </button>
         </div>
 
-        {/* Zoom Controls */}
-        <div className="flex items-center space-x-1.5 px-2 shrink-0">
+        {/* Zoom Controls — 캔버스 전용이라 비교 모드에서는 숨긴다 */}
+        <div
+          className={`flex items-center space-x-1.5 px-2 shrink-0 ${
+            isCompareOpen ? 'hidden' : ''
+          }`}
+        >
           <button
             id="btn-zoom-out"
             onClick={() => onZoomChange(clampManualZoom(zoom - 0.1, zoom))}

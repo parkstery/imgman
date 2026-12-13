@@ -43,6 +43,11 @@ const SHORTCUTS = [
   { key: '연속 선그리기', desc: '클릭으로 노드 연결 → 더블클릭 또는 Enter로 완료' },
   { key: '아크 그리기', desc: '시작점 → 끝점 → 드래그로 반지름 지정 후 클릭/Enter 완료' },
   { key: '방사상 배열', desc: '개체 선택 → R → 캔버스 클릭(중심) → 마우스로 반지름 → Enter 확정' },
+  { key: 'Ctrl + Shift + V', desc: '이미지 비교 워크스페이스 진입 / 해제' },
+  { key: '비교 모드 1 / 2 / 3', desc: '병렬 · 겹쳐보기 · 픽셀 차이 전환' },
+  { key: '비교 모드 +/- / 0', desc: '확대 / 축소 · 100% 배율' },
+  { key: '비교 모드 F / S', desc: '화면에 맞추기 · 좌우 이미지 교환' },
+  { key: '비교 모드 Esc', desc: '캔버스 편집으로 돌아가기' },
 ];
 
 export const ShortcutsGuideModal: React.FC<ShortcutsGuideModalProps> = ({ isOpen, onClose }) => {

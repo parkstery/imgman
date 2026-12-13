@@ -16,7 +16,8 @@
     "verify:grid": "tsx scripts/verify-table-grid.ts",
     "verify:bg": "node scripts/run-node-esm.mjs scripts/verify-background-removal.ts",
     "verify:multi": "node scripts/run-node-esm.mjs scripts/verify-multi-style.ts",
-    "verify:style": "node scripts/run-node-esm.mjs scripts/verify-style-prefs.ts"
+    "verify:style": "node scripts/run-node-esm.mjs scripts/verify-style-prefs.ts",
+    "verify:compare": "node scripts/run-node-esm.mjs scripts/verify-image-compare.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

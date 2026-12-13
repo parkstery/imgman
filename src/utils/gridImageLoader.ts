@@ -69,3 +69,14 @@ export async function readImageFiles(files: File[]): Promise<LoadedGridImage[]> 
   }
   return loaded;
 }
+
+/**
+ * 드롭 / 파일 선택에서 넘어온 목록에서 이미지 파일만 골라낸다.
+ * `FileList`와 배열을 모두 받고, 없으면 빈 배열을 돌려준다.
+ */
+export function pickImageFiles(
+  files: FileList | File[] | null | undefined
+): File[] {
+  if (!files) return [];
+  return Array.from(files).filter(isImageFile);
+}

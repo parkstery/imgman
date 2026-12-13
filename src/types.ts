@@ -296,3 +296,54 @@ export type HandleType =
   | 'rotate'
   | 'line-start'
   | 'line-end';
+
+/* ------------------------------------------------------------------ *
+ * 이미지 비교(Compare) 워크스페이스
+ * 기존 캔버스 모델과 독립적으로, 좌우 두 슬롯의 이미지를 비교한다.
+ * ------------------------------------------------------------------ */
+
+/** 비교 워크스페이스의 표시 모드 */
+export type CompareViewMode = 'side-by-side' | 'overlay' | 'diff';
+
+/** 비교 워크스페이스의 한쪽 슬롯에-loaded된 이미지 */
+export interface CompareImageSlot {
+  /** 표시용 파일명 */
+  name: string;
+  /** 이미지 데이터 URL (data:image/...) */
+  src: string;
+  /** 원본 픽셀 크기 */
+  naturalWidth: number;
+  naturalHeight: number;
+  /** 파일 크기 (바이트) */
+  size: number;
+  /** 로드 시각 (epoch ms) */
+  loadedAt: number;
+}
+
+/** 픽셀 차이 계산 옵션 */
+export interface CompareDiffOptions {
+  /** 채널별 최대 절대 차이 임계값 (0~255) */
+  threshold: number;
+  /** 히트맵 강조 색 (CSS 색상 문자열) */
+  highlight: string;
+}
+
+/** 픽셀 차이 계산 결과 */
+export interface CompareDiffResult {
+  /** 실제로 비교한 픽셀 수 */
+  totalPixels: number;
+  /** 임계값을 초과한 픽셀 수 */
+  diffPixels: number;
+  /** diffPixels / totalPixels (0~1) */
+  diffRatio: number;
+  /** 변경 영역 경계 상자 (비교 좌표계). 없으면 null */
+  bounds: { x: number; y: number; width: number; height: number } | null;
+  /** 히트맵 PNG data URL */
+  heatmapSrc: string | null;
+  /** 크기 불일치로 정규화하여 비교했는지 */
+  resized: boolean;
+  /** 비교에 사용한 스케일 (원본 대비) */
+  scale: number;
+  /** 사용자에게 보여줄 경고 메시지 */
+  warnings: string[];
+}

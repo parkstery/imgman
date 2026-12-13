@@ -7,3 +7,6 @@ coverage/
 .env*
 !.env.example
 .vercel
+.ego-wol/
+.playwright-mcp/
+work/

@@ -26,6 +26,7 @@ import { NewCanvasModal } from './components/NewCanvasModal';
 import { TableGridModal, type GridImageInput } from './components/TableGridModal';
 import { ClipboardGuideModal } from './components/ClipboardGuideModal';
 import { HistoryPanel } from './components/HistoryPanel';
+import { CompareWorkspace } from './components/CompareWorkspace';
 import { Layers, Sliders } from 'lucide-react';
 import { useIsMobile } from './hooks/useIsMobile';
 import { clearLegacyAutosave } from './utils/autosave';
@@ -85,6 +86,7 @@ import {
   punchPolygonInImageElement,
 } from './utils/lassoSelection';
 import {
+  isEditableTarget,
   shouldBlockDocumentPaste,
   shouldBlockDocumentShortcut,
 } from './utils/documentShortcuts';
@@ -187,6 +189,13 @@ export default function App() {
   const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
   const [isClipboardGuideOpen, setIsClipboardGuideOpen] = useState(false);
   const [isTableGridOpen, setIsTableGridOpen] = useState(false);
+
+  /**
+   * 캔버스 편집 모드 / 이미지 비교 워크스페이스 모드.
+   * 캔버스 상태(요소·레이어·히스토리)는 모드를 바꿔도 그대로 유지된다.
+   */
+  const [viewMode, setViewMode] = useState<'canvas' | 'compare'>('canvas');
+  const isCompareOpen = viewMode === 'compare';
 
   // Toast feedback message
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -2291,7 +2300,8 @@ export default function App() {
       const target = e.target as HTMLElement;
       // Clipboard guide owns paste; do not preventDefault so the zone can receive it.
       if (isClipboardGuideOpen) return;
-      const modalOpen = isExportOpen || isShortcutsOpen || isNewCanvasOpen;
+      // 비교 워크스페이스에서는 캔버스에 붙여넣지 않는다(보이는 화면이 캔버스가 아님).
+      const modalOpen = isExportOpen || isShortcutsOpen || isNewCanvasOpen || isCompareOpen;
       if (shouldBlockDocumentPaste({ modalOpen, target })) {
         e.preventDefault();
         e.stopPropagation();
@@ -2368,6 +2378,7 @@ export default function App() {
     isShortcutsOpen,
     isNewCanvasOpen,
     isClipboardGuideOpen,
+    isCompareOpen,
   ]);
 
   // Save Project as JSON
@@ -2595,6 +2606,12 @@ export default function App() {
   const isAnyModalOpen =
     isExportOpen || isShortcutsOpen || isNewCanvasOpen || isClipboardGuideOpen || isTableGridOpen;
 
+  /**
+   * 모달 또는 비교 워크스페이스가 열려 있으면 캔버스 단축키/입력을 차단한다.
+   * (기존 documentShortcuts 유틸의 시그니처는 바꾸지 않고 여기서만 조합한다.)
+   */
+  const backgroundInputBlocked = isAnyModalOpen || isCompareOpen;
+
   // Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -2603,9 +2620,23 @@ export default function App() {
       const isCheckboxSelectionShortcut =
         (e.key === 'Escape' || isDeleteKey) &&
         target instanceof HTMLInputElement && target.type === 'checkbox';
+
+      // 이미지 비교 워크스페이스 진입/해제 (Ctrl+Shift+V)
+      // ※ Ctrl+Shift+C 는 Chrome 개발자도구(요소 선택) 예약 키라 사용하지 않는다.
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.shiftKey &&
+        e.key.toLowerCase() === 'v' &&
+        !isEditableTarget(target)
+      ) {
+        e.preventDefault();
+        setViewMode((prev) => (prev === 'compare' ? 'canvas' : 'compare'));
+        return;
+      }
+
       if (
         shouldBlockDocumentShortcut({
-          modalOpen: isAnyModalOpen,
+          modalOpen: backgroundInputBlocked,
           target: isCheckboxSelectionShortcut ? null : target,
         })
       ) {
@@ -2870,7 +2901,7 @@ export default function App() {
     radialToolState.step,
     handleRadialConfirm,
     handleRadialCancel,
-    isAnyModalOpen,
+    backgroundInputBlocked,
     galleryShapeType,
   ]);
 
@@ -2914,8 +2945,15 @@ export default function App() {
         onFitCanvasToContent={handleFitCanvasToContent}
         canFitCanvas={canFitCanvas}
         fitPreview={fitPreview}
+        onOpenCompare={() => setViewMode('compare')}
+        isCompareOpen={isCompareOpen}
       />
 
+      {/* 이미지 비교 워크스페이스 — 캔버스 편집 영역을 대체한다 */}
+      {isCompareOpen ? (
+        <CompareWorkspace onExit={() => setViewMode('canvas')} />
+      ) : (
+        <>
       {/* 2. Top Tool Palette */}
       <Toolbar
         currentTool={currentTool}
@@ -3012,7 +3050,7 @@ export default function App() {
             onZoomChange={handleCanvasZoomChange}
             zoomFitActive={zoomFitActive}
             fitNonce={fitNonce}
-            documentInputEnabled={!isAnyModalOpen}
+            documentInputEnabled={!backgroundInputBlocked}
             lastShapeStyle={lastShapeStyle}
             lastLineStyle={lastLineStyle}
             onLineStyleDefaultsChange={handleLineStyleDefaultsChange}
@@ -3035,9 +3073,12 @@ export default function App() {
             onLassoAction={handleLassoAction}
           />
       </div>
+        </>
+      )}
       </div>
 
-      {/* Right: Properties panel spans the full window height */}
+      {/* Right: Properties panel spans the full window height — 비교 모드에서는 숨긴다 */}
+      {!isCompareOpen && (
       <PropertiesPanel
           selectedElement={selectedElement}
           onUpdateElement={handlePanelUpdateElement}
@@ -3105,8 +3146,11 @@ export default function App() {
           }}
           onConvertToPath={handleConvertToPath}
       />
+      )}
 
       {/* Mobile-only floating panel toggles (desktop uses the w-10 rails). */}
+      {!isCompareOpen && (
+        <>
       <div className="md:hidden fixed left-3 z-30 bottom-[calc(env(safe-area-inset-bottom)+52px)]">
         <button
           type="button"
@@ -3129,9 +3173,11 @@ export default function App() {
           <Sliders className="w-5 h-5" />
         </button>
       </div>
+        </>
+      )}
 
       {/* Mobile drawer backdrop — tapping it closes the open panel. */}
-      {(isLeftPanelOpen || isRightPanelOpen) && (
+      {!isCompareOpen && (isLeftPanelOpen || isRightPanelOpen) && (
         <div
           aria-hidden="true"
           onClick={() => {
